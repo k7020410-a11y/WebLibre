@@ -1,0 +1,169 @@
+name: WebLibre APK (Samsung S24 Ultra · ARM64)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: s24-ultra-arm64-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-arm64-apk:
+    name: Build WebLibre ARM64 APK
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      LC_CTYPE: C.UTF-8
+      LANGUAGE: C.UTF-8
+
+    steps:
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      - name: Install the Android NDK required by the project
+        run: |
+          set -euo pipefail
+          ANDROID_NDK_VERSION="$(sed -n 's/^weblibre\.ndkVersion[[:space:]]*=[[:space:]]*//p' apps/weblibre/android/gradle.properties)"
+          if [[ -z "$ANDROID_NDK_VERSION" ]]; then
+            echo "Missing weblibre.ndkVersion in apps/weblibre/android/gradle.properties" >&2
+            exit 1
+          fi
+          set +e
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"
+          sdkmanager_status=${PIPESTATUS[1]}
+          set -e
+          if [[ $sdkmanager_status -ne 0 ]]; then exit "$sdkmanager_status"; fi
+          test -f "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/source.properties"
+          {
+            echo "ANDROID_NDK_VERSION=$ANDROID_NDK_VERSION"
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+            echo "NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '26.13.1'
+          package-manager-cache: false
+
+      # Build with a temporary signing key only; no production signing secret is used.
+      - name: Create temporary APK signing key
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/throwaway.jks" -storetype JKS \
+            -alias throwaway -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=throwaway" -storepass "$password" -keypass "$password"
+          {
+            echo "KEY_PATH=$RUNNER_TEMP/throwaway.jks"
+            echo "KEY_ALIAS=throwaway"
+            echo "KEY_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.8
+          cache: false
+
+      - name: Bootstrap Flutter workspace
+        run: |
+          dart pub global activate melos 7.8.1
+          melos bootstrap
+
+      - name: Check localization fragments
+        run: python3 scripts/merge_l10n_arb.py --check
+
+      - name: Generate localization Dart sources
+        working-directory: apps/weblibre
+        run: flutter gen-l10n
+
+      - name: Prepare generated asset directories
+        run: mkdir -p apps/weblibre/assets/quotes apps/weblibre/assets/sites apps/weblibre/assets/ublock
+
+      - name: Update assets
+        run: |
+          set -euo pipefail
+          ./scripts/update-assets.sh --group url-shorteners
+          melos run update-assets --no-select
+
+      - name: Build app components
+        run: melos run build-components --no-select
+
+      - name: Checkout pinned native runtime sources
+        run: |
+          set -euo pipefail
+          source native/go_mobile_runtime/pins.env
+          git clone https://github.com/SagerNet/sing-box.git "$RUNNER_TEMP/sing-box"
+          git -C "$RUNNER_TEMP/sing-box" checkout "$SING_BOX_TAG"
+          test "$(git -C "$RUNNER_TEMP/sing-box" rev-parse HEAD)" = "$SING_BOX_COMMIT"
+          git clone https://github.com/tladesignz/IPtProxy.git "$RUNNER_TEMP/IPtProxy"
+          git -C "$RUNNER_TEMP/IPtProxy" checkout "$IPTPROXY_TAG"
+          test "$(git -C "$RUNNER_TEMP/IPtProxy" rev-parse HEAD)" = "$IPTPROXY_COMMIT"
+          git -C "$RUNNER_TEMP/IPtProxy" submodule update --init dnstt
+
+      - name: Build Android native runtime
+        env:
+          SING_BOX_SOURCE: ${{ runner.temp }}/sing-box
+          IPTPROXY_SOURCE: ${{ runner.temp }}/IPtProxy
+        run: melos run build-go-runtime --no-select
+
+      - name: Build the single S24 Ultra APK (arm64-v8a)
+        working-directory: apps/weblibre
+        run: |
+          flutter build apk --release \
+            --flavor githubAlpha \
+            --target-platform android-arm64 \
+            --split-per-abi \
+            --no-tree-shake-icons
+
+      - name: Collect and verify the single ARM64 APK
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(apps/weblibre/build/app/outputs/apk/githubAlpha/release/app-github-*-release.apk)
+          (( ${#apks[@]} == 1 )) || { echo "Expected exactly one APK, found ${#apks[@]}" >&2; exit 1; }
+          name="$(basename "${apks[0]}")"
+          [[ "$name" == *-arm64-v8a-release.apk ]] || {
+            echo "Expected arm64-v8a APK, got: $name" >&2
+            exit 1
+          }
+          mkdir -p "$RUNNER_TEMP/s24-ultra-apk"
+          cp "${apks[0]}" "$RUNNER_TEMP/s24-ultra-apk/WebLibre-S24Ultra-arm64-v8a.apk"
+          sha256sum "$RUNNER_TEMP/s24-ultra-apk/WebLibre-S24Ultra-arm64-v8a.apk" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Built a single Android arm64-v8a Alpha APK for Samsung Galaxy S24 Ultra." >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact is temporary-key signed; no production signing or publishing was performed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/throwaway.jks"
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: WebLibre-S24Ultra-arm64-v8a-APK
+          path: ${{ runner.temp }}/s24-ultra-apk/WebLibre-S24Ultra-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 7
