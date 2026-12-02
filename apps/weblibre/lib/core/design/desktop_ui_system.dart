@@ -9,6 +9,8 @@
  * (at your option) any later version.
  */
 import 'package:flutter/material.dart';
+import 'package:flutter_mozilla_components/flutter_mozilla_components.dart'
+    show BookmarkRoot;
 import 'package:go_router/go_router.dart';
 import 'package:weblibre/core/routing/routes.dart';
 import 'package:weblibre/features/geckoview/features/bookmarks/domain/repositories/bookmarks.dart';
@@ -183,12 +185,12 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
       _DesktopNavigationEntry(
         icon: Icons.person_outline,
         label: label('الملفات الشخصية', 'Profiles', (l10n) => l10n.browserActions_showProfilesTitle),
-        open: () => const ProfileListRoute().push<void>(context),
+        open: () => ProfileListRoute().push<void>(context),
       ),
       _DesktopNavigationEntry(
         icon: Icons.settings_outlined,
         label: label('الإعدادات', 'Settings', (l10n) => l10n.browserActions_openSettingsTitle),
-        open: () => const SettingsRoute().push<void>(context),
+        open: () => SettingsRoute().push<void>(context),
       ),
     ];
 
