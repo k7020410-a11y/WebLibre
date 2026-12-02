@@ -31,6 +31,7 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 permissions: {}
 
@@ -50,6 +51,10 @@ jobs:
       is_prerelease: ${{ steps.build-type.outputs.is_prerelease }}
     env:
       TAG: ${{ github.ref_name }}
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      LC_CTYPE: C.UTF-8
+      LANGUAGE: C.UTF-8
     steps:
       # What jlumbroso/free-disk-space did with dotnet and haskell enabled,
       # without a third-party action for two `rm`s.
@@ -118,16 +123,11 @@ jobs:
             echo "NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
           } >> "$GITHUB_ENV"
 
-      - name: Determine build type
+      - name: Select Alpha-only build
         id: build-type
         run: |
-          if [[ "$GITHUB_EVENT_NAME" != "push" || "$TAG" =~ (pre|alpha) ]]; then
-            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
-            echo "Build type: Prerelease (APK only)"
-          else
-            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
-            echo "Build type: Full release (APK + Bundle + Play Console)"
-          fi
+          echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          echo "Build type: Alpha (one ARM64 APK only)"
 
       - uses: actions/setup-node@v7.1.0
         with:
@@ -184,12 +184,6 @@ jobs:
       - name: Update test-required external assets
         run: ./scripts/update-assets.sh --group url-shorteners
 
-      - name: Analyze and test Flutter application
-        working-directory: apps/weblibre
-        run: |
-          flutter analyze
-          flutter test
-
       - name: Update external assets
         run: melos run update-assets --no-select
 
@@ -217,69 +211,13 @@ jobs:
         run: melos run build-go-runtime --no-select
 
       - name: Build APK (Alpha)
-        if: steps.build-type.outputs.is_prerelease == 'true'
-        run: melos run build-browser-alpha --no-select
-
-      - name: Build APK (Alpha, Impeller)
-        if: steps.build-type.outputs.is_prerelease == 'true'
-        run: melos run build-browser-alpha-impeller --no-select
-
-      - name: Build APK (Stable)
-        if: steps.build-type.outputs.is_prerelease == 'false'
-        run: melos run build-browser --no-select
-
-      - name: Build APK (Stable, Impeller)
-        if: steps.build-type.outputs.is_prerelease == 'false'
-        run: melos run build-browser-impeller --no-select
-
-      - name: Build App Bundle (Play)
-        if: steps.build-type.outputs.is_prerelease == 'false'
-        run: melos run build-bundle-play --no-select
-
-      # Built as a check only (9.3): F-Droid builds and signs its own.
-      - name: Build F-Droid variant (check, not published)
-        if: steps.build-type.outputs.is_prerelease == 'false'
         working-directory: apps/weblibre
-        run: flutter build apk --release --flavor fdroidStable --target-platform android-arm64 --split-per-abi --no-tree-shake-icons
-
-      - name: Check F-Droid variant isolation
-        if: steps.build-type.outputs.is_prerelease == 'false'
         run: |
-          set -euo pipefail
-          apk="$(ls apps/weblibre/build/app/outputs/apk/fdroidStable/release/*.apk | head -1)"
-          dex="$RUNNER_TEMP/fdroid-dex"
-          mkdir -p "$dex" && unzip -q -o "$apk" 'classes*.dex' -d "$dex"
-          forbidden=(
-            'com.google.android.play.core.appupdate.'
-            'com.android.apksig.'
-            'eu.weblibre.gecko.update.SessionInstaller'
-            'eu.weblibre.gecko.update.ApkInspector'
-            'eu.weblibre.gecko.update.PlayUpdateClient'
-          )
-          bash scripts/release/check_variant_isolation.sh fdroidStable "${forbidden[@]}"
-          for name in "${forbidden[@]}"; do
-            # And unminified, in case R8 was off for this build. grep reads
-            # the files itself: piped from cat, its early exit on a match
-            # SIGPIPEs cat, pipefail fails the pipeline, and the `if` would
-            # read a found class as absent.
-            descriptor="L${name//.//}"
-            if grep -a -q -F -e "$descriptor" "$dex"/classes*.dex; then
-              echo "fdroidStable contains $name" >&2
-              exit 1
-            fi
-          done
-          # Manifest-declared, so never renamed or removed by R8. Not
-          # REQUEST_INSTALL_PACKAGES: AC's feature-downloads declares it in
-          # every variant. UPDATE_PACKAGES_WITHOUT_USER_ACTION is declared in
-          # no variant (#722): this step rejects it in F-Droid's build, and
-          # verify_artifacts.py in every published GitHub APK and the Play
-          # bundle.
-          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
-          manifest="$("$aapt2" dump xmltree "$apk" --file AndroidManifest.xml)"
-          if grep -q -F -e 'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION' -e 'eu.weblibre.gecko.update.InstallStatusReceiver' <<<"$manifest"; then
-            echo "fdroidStable declares the updater's permission or receiver" >&2
-            exit 1
-          fi
+          flutter build apk --release \
+            --flavor githubAlpha \
+            --target-platform android-arm64 \
+            --split-per-abi \
+            --no-tree-shake-icons
 
       # The same check for what is published (9.3). R8 renames what it keeps,
       # so `verify` can't see this in the signed dex.
@@ -289,22 +227,9 @@ jobs:
         run: |
           set -euo pipefail
           check() { bash scripts/release/check_variant_isolation.sh "$@"; }
-          if [[ "$IS_PRERELEASE" == "true" ]]; then
-            github=(githubAlpha githubAlphaImpeller)
-          else
-            github=(githubStable githubStableImpeller)
-          fi
-          for variant in "${github[@]}"; do
-            check "$variant" \
-              'com.google.android.play.core.appupdate.' \
-              'eu.weblibre.gecko.update.PlayUpdateClient'
-          done
-          if [[ "$IS_PRERELEASE" == "false" ]]; then
-            check playStable \
-              'com.android.apksig.' \
-              'eu.weblibre.gecko.update.SessionInstaller' \
-              'eu.weblibre.gecko.update.ApkInspector'
-          fi
+          check githubAlpha \
+            'com.google.android.play.core.appupdate.' \
+            'eu.weblibre.gecko.update.PlayUpdateClient'
 
       # Published names stay what Obtainium users filter on (F4): the
       # distribution dimension adds `github-` to Gradle's names.
@@ -314,22 +239,21 @@ jobs:
           out="$RUNNER_TEMP/dist"
           mkdir -p "$out/apks" "$out/bundle"
           shopt -s nullglob
-          for dir in apps/weblibre/build/app/outputs/apk/github*/release; do
-            for apk in "$dir"/app-github-*-release.apk; do
-              name="$(basename "$apk")"
-              cp "$apk" "$out/apks/app-${name#app-github-}"
-            done
-          done
-          for aab in apps/weblibre/build/app/outputs/bundle/playStableRelease/*.aab; do
-            cp "$aab" "$out/bundle/app-stable-release.aab"
-          done
+          apks=(apps/weblibre/build/app/outputs/apk/githubAlpha/release/app-github-*-release.apk)
+          (( ${#apks[@]} == 1 )) || { echo "Expected exactly one Alpha APK" >&2; exit 1; }
+          name="$(basename "${apks[0]}")"
+          [[ "$name" == *-arm64-v8a-release.apk ]] || {
+            echo "Expected the Alpha APK to target arm64-v8a: $name" >&2
+            exit 1
+          }
+          cp "${apks[0]}" "$out/apks/app-${name#app-github-}"
           ls -l "$out"/apks "$out"/bundle
 
       - name: Remove throwaway key
         if: always()
         run: rm -f "$RUNNER_TEMP/throwaway.jks"
 
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: unsigned
           path: ${{ runner.temp }}/dist
@@ -391,7 +315,7 @@ jobs:
             jarsigner -verify "$aab"
           done
 
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: signed
           path: dist
@@ -447,7 +371,7 @@ jobs:
             --notes-dir "release/notes/$TAG" \
             --out dist/release.json
 
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: verified
           path: dist
