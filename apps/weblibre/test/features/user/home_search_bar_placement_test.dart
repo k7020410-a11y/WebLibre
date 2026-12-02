@@ -117,24 +117,22 @@ void main() {
       }
     });
 
-    // The placement resolves against the tab bar's *resolved* position, so an
-    // auto tab bar that becomes a rail on a large screen has to move the
-    // search entry to the pill -- the rail's address field is rotated 90
-    // degrees and is a poor thing to hand someone as their only search entry.
-    test('auto placement follows an auto tab bar onto the rail', () {
+    // The placement resolves against the tab bar's *resolved* position. The
+    // auto tab bar stays at the top on phones and large windows alike.
+    test('auto placement follows an auto tab bar at the top', () {
       final settings = settingsWith(position: TabBarPositionSetting.auto);
 
       expect(
         settings.effectiveHomeSearchBarPlacement(
           window: WindowSizeClass.compact,
         ),
-        HomeSearchBarPlacement.tabBar,
-        reason: 'auto is a bottom bar on a phone, which keeps the field',
+        HomeSearchBarPlacement.top,
+        reason: 'auto uses the desktop-style top bar on a phone',
       );
       expect(
         settings.effectiveHomeSearchBarPlacement(window: expandedWindow),
         HomeSearchBarPlacement.top,
-        reason: 'auto is a rail on a tablet, so the pill takes over',
+        reason: 'auto keeps the desktop-style top bar on a tablet',
       );
     });
   });

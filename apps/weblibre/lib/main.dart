@@ -47,6 +47,7 @@ import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:nullability/nullability.dart';
 import 'package:simple_intent_receiver/simple_intent_receiver.dart' as sir;
 import 'package:weblibre/core/design/app_colors.dart';
+import 'package:weblibre/core/design/desktop_ui_system.dart';
 import 'package:weblibre/core/design/dynamic_color_scheme.dart';
 import 'package:weblibre/core/design/window_size_class.dart';
 import 'package:weblibre/core/error_observer.dart';
@@ -198,6 +199,18 @@ const _popupMenuTheme = PopupMenuThemeData(shape: _menuShape);
 
 const _menuTheme = MenuThemeData(
   style: MenuStyle(shape: WidgetStatePropertyAll(_menuShape)),
+);
+
+AppBarThemeData _desktopPageAppBarTheme(ColorScheme scheme) => AppBarThemeData(
+  backgroundColor: scheme.surfaceContainerLow,
+  foregroundColor: scheme.onSurface,
+  surfaceTintColor: Colors.transparent,
+  elevation: 0,
+  scrolledUnderElevation: 0,
+  toolbarHeight: 56,
+  shape: Border(
+    bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45)),
+  ),
 );
 
 /// Starts a long-lived service provider **and keeps it reacting**.
@@ -931,7 +944,11 @@ class _MainWidget extends HookConsumerWidget {
             ),
             popupMenuTheme: _popupMenuTheme,
             menuTheme: _menuTheme,
-            extensions: const <ThemeExtension<dynamic>>[AppColors.light],
+            appBarTheme: _desktopPageAppBarTheme(lightColorScheme),
+            extensions: <ThemeExtension<dynamic>>[
+              AppColors.light,
+              DesktopUiTheme.fromScheme(lightColorScheme),
+            ],
           ),
           darkTheme: ThemeData(
             useMaterial3: true,
@@ -953,8 +970,10 @@ class _MainWidget extends HookConsumerWidget {
             ),
             popupMenuTheme: _popupMenuTheme,
             menuTheme: _menuTheme,
+            appBarTheme: _desktopPageAppBarTheme(darkColorScheme),
             extensions: <ThemeExtension<dynamic>>[
               if (pureBlack) AppColors.darkOled else AppColors.dark,
+              DesktopUiTheme.fromScheme(darkColorScheme),
             ],
           ),
           themeMode: themeMode,

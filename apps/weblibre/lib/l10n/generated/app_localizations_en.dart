@@ -12376,7 +12376,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_tabBarPositionAutoDescription =>
-      'A side rail on large screens, a bottom bar on phones';
+      'A horizontal tab bar at the top on all screen sizes';
 
   @override
   String get settings_tabBarPositionTopDescription =>

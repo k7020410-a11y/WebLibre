@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:weblibre/core/design/desktop_ui_system.dart';
 import 'package:weblibre/core/design/window_size_class.dart';
 import 'package:weblibre/core/logger.dart';
 import 'package:weblibre/core/providers/global_drop.dart';
@@ -2036,7 +2037,17 @@ class BrowserScreen extends HookConsumerWidget {
                     resizable: layout.railResizable,
                     overlay: railOverlay,
                     selectedTabId: selectedTabId,
-                  ),
+                ),
+              ),
+
+              // Shared desktop navigation. It overlays rather than reparents
+              // or resizes GeckoView, preserving its native lifecycle.
+              if (!tabInFullScreen && !isSmallWebActive && !isRail)
+                PositionedDirectional(
+                  start: 0,
+                  top: topAppBarTotalHeight,
+                  bottom: bottomAppBarTotalHeight,
+                  child: const DesktopNavigationSidebar(),
                 ),
 
               // Layer 4: FAB (draggable via long press)

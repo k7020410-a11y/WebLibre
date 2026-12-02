@@ -44,25 +44,23 @@ GeneralSettings settingsWith({
 void main() {
   group('TabBarPositionSetting', () {
     test('is auto by default', () {
-      // New installs decide for themselves. Existing installs are unaffected
-      // on a phone, because auto resolves to bottom there -- which is what the
-      // old default was.
+      // New installs get the desktop-style top tab strip by default.
       expect(
         GeneralSettings.withDefaults().tabBarPosition,
         TabBarPositionSetting.auto,
       );
     });
 
-    test('auto is a bottom bar on a phone', () {
-      expect(TabBarPositionSetting.auto.resolve(phone), TabBarPosition.bottom);
+    test('auto is a horizontal top bar on a phone', () {
+      expect(TabBarPositionSetting.auto.resolve(phone), TabBarPosition.top);
     });
 
     test(
-      'auto uses a side rail on medium windows and top bar on desktop windows',
+      'auto keeps the horizontal top bar on tablets and desktop windows',
       () {
         expect(
           TabBarPositionSetting.auto.resolve(smallTablet),
-          TabBarPosition.left,
+          TabBarPosition.top,
         );
         expect(
           TabBarPositionSetting.auto.resolve(tablet),
@@ -75,10 +73,10 @@ void main() {
       },
     );
 
-    test('auto stays a bottom bar on a phone in landscape', () {
+    test('auto stays a top bar on a phone in landscape', () {
       expect(
         TabBarPositionSetting.auto.resolve(landscapePhone),
-        TabBarPosition.bottom,
+        TabBarPosition.top,
       );
     });
 
@@ -152,16 +150,15 @@ void main() {
       }
     });
 
-    test('a missing value becomes auto, which is bottom on a phone', () {
-      // An install that never touched the setting has no stored row. It gets
-      // auto -- and auto is a bottom bar on a phone, so nothing moves for
-      // anyone who is not on a large screen.
+    test('a missing value becomes auto, which is top on a phone', () {
+      // An install that never touched the setting has no stored row. Its
+      // default is the same desktop-style top bar on every window.
       final settings = GeneralSettings.fromJson(const {});
 
       expect(settings.tabBarPosition, TabBarPositionSetting.auto);
       expect(
         settings.effectiveTabBarPosition(window: phone),
-        TabBarPosition.bottom,
+        TabBarPosition.top,
       );
     });
 
@@ -188,16 +185,17 @@ void main() {
       );
     });
 
-    test('the default adapts from phone to desktop-sized window', () {
-      expect(
-        settingsWith().effectiveTabBarPosition(window: phone),
-        TabBarPosition.bottom,
-      );
-      expect(
-        settingsWith().effectiveTabBarPosition(window: tablet),
-        TabBarPosition.top,
-      );
-    });
+    test('the default stays desktop-style from phone to desktop-sized window',
+        () {
+          expect(
+            settingsWith().effectiveTabBarPosition(window: phone),
+            TabBarPosition.top,
+          );
+          expect(
+            settingsWith().effectiveTabBarPosition(window: tablet),
+            TabBarPosition.top,
+          );
+        });
   });
 
   group('effectiveTabBarStackingMode', () {

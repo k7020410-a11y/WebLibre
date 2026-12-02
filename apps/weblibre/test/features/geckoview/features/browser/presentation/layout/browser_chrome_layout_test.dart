@@ -78,21 +78,21 @@ void main() {
       expect(layout.topBarHeight, 0);
     });
 
-    test('a top tab bar leaves the contextual bar and, on auto, the switcher '
-        'at the bottom', () {
+    test('a top tab bar keeps the switcher above the address bar', () {
       final layout = _resolve(position: TabBarPosition.top);
 
       final top = layout.topBar!;
       expect(top.showMainToolbar, isTrue);
       expect(top.showContextualToolbar, isFalse);
-      expect(top.quickTabSwitcherRowCount, 0);
-      expect(layout.topBarHeight, kToolbarHeight);
+      expect(top.quickTabSwitcherRowCount, 1);
+      expect(top.quickTabSwitcherOrder, QuickTabSwitcherOrder.beforeAddressBar);
+      expect(layout.topBarHeight, kToolbarHeight + _row);
 
       final bottom = layout.bottomBar!;
       expect(bottom.showMainToolbar, isFalse);
       expect(bottom.showContextualToolbar, isTrue);
-      expect(bottom.quickTabSwitcherRowCount, 1);
-      expect(layout.bottomBarHeight, _contextual + _row);
+      expect(bottom.quickTabSwitcherRowCount, 0);
+      expect(layout.bottomBarHeight, _contextual);
     });
 
     test(

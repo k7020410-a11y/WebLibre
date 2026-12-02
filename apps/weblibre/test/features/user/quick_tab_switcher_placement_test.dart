@@ -22,15 +22,14 @@ import 'package:weblibre/features/user/data/models/general_settings.dart';
 
 void main() {
   group('QuickTabSwitcherPlacement.resolve', () {
-    test('auto keeps the layout that predates the setting', () {
+    test('auto keeps tabs with the top address bar', () {
       expect(QuickTabSwitcherPlacement.auto.resolve(TabBarPosition.bottom), (
         inTopBar: false,
         order: QuickTabSwitcherOrder.beforeAddressBar,
       ));
-      // Top tab bar: the switcher stays in the bottom bar, above the
-      // contextual toolbar.
+      // Top tab bar: the switcher is part of the desktop-style top strip.
       expect(QuickTabSwitcherPlacement.auto.resolve(TabBarPosition.top), (
-        inTopBar: false,
+        inTopBar: true,
         order: QuickTabSwitcherOrder.beforeAddressBar,
       ));
     });

@@ -998,8 +998,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(region(LayoutPart.tabBar), findsNothing);
 
-      // A large screen puts the automatic tab bar in a side rail, which never
-      // hides with the page. On a phone the device menu shows its icon alone.
+      // The automatic tab bar stays at the top on a large screen too, and is
+      // restored when switching away from this phone-sized preview.
       await tester.tap(find.byTooltip('This window'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Large screen').last);

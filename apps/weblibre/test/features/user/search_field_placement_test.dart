@@ -21,7 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:weblibre/core/design/window_size_class.dart';
 import 'package:weblibre/features/user/data/models/general_settings.dart';
 
-/// Wide enough that an automatic tab bar becomes a side rail.
+/// A large window used to confirm automatic placement stays consistent.
 const expandedWindow = WindowSizeClass(
   width: WindowWidthClass.expanded,
   height: WindowHeightClass.medium,
@@ -69,12 +69,12 @@ void main() {
       }
     });
 
-    test('follow tracks an automatic tab bar onto the side rail', () {
+    test('follow keeps the field at the top for an automatic tab bar', () {
       final settings = settingsWith(position: TabBarPositionSetting.auto);
 
       expect(
         settings.effectiveSearchFieldPlacement(window: WindowSizeClass.compact),
-        SearchFieldPlacement.bottom,
+        SearchFieldPlacement.top,
       );
       expect(
         settings.effectiveSearchFieldPlacement(window: expandedWindow),

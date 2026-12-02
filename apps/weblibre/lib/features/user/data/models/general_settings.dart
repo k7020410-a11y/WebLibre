@@ -211,24 +211,21 @@ enum TabBarPosition {
 /// [HomeSearchBarPlacement] folds its own `auto` into one enum because it has
 /// no such accessors; the difference is the accessors, not a change of style.
 enum TabBarPositionSetting {
-  /// Follow the window: a bottom bar on phones, a side rail on medium windows,
-  /// and a horizontal top bar on desktop-sized windows such as Samsung DeX.
+  /// Use the desktop-style horizontal tab strip at the top on every window.
+  /// Users can still explicitly choose a bottom bar or side rail.
   auto,
   top,
   bottom,
   left,
   right;
 
-  /// The concrete edge this resolves to in [window].
+  /// The concrete edge this resolves to. [window] is retained for callers;
+  /// `auto` intentionally selects the top edge regardless of window size.
   ///
-  /// Only [auto] consults the window; every explicit choice is returned
-  /// untouched, on any screen. A user who put the bar somewhere meant it.
+  /// Explicit choices are returned untouched on any screen. A user who put
+  /// the bar somewhere meant it; `auto` keeps the desktop chrome consistent.
   TabBarPosition resolve(WindowSizeClass window) => switch (this) {
-    auto => window.prefersDesktopTabBar
-        ? TabBarPosition.top
-        : window.prefersSideRail
-        ? TabBarPosition.left
-        : TabBarPosition.bottom,
+    auto => TabBarPosition.top,
     top => TabBarPosition.top,
     bottom => TabBarPosition.bottom,
     left => TabBarPosition.left,
@@ -242,9 +239,9 @@ enum TabBarLayout { withTitle, compact }
 /// contextual toolbar (#651). Only the horizontal bars honour it; the side
 /// rail's column keeps its own order.
 ///
-/// [auto] is the layout that predates the setting: the row tops the bottom
-/// toolbar — above the address bar when that is at the bottom, above the
-/// contextual toolbar when the address bar is at the top.
+/// [auto] keeps the tab switcher with the desktop-style tab strip: above the
+/// address bar when it is at the top, and at the beginning of the shared bar
+/// when the address bar is at the bottom.
 enum QuickTabSwitcherPlacement {
   auto,
   aboveAddressBar,
@@ -254,14 +251,14 @@ enum QuickTabSwitcherPlacement {
   /// Which bar draws the row, and where in that bar's stack, when the address
   /// bar is on [addressBarPosition].
   ///
-  /// With the address bar at the top, the two address-bar placements move the
-  /// row into the top bar. With it at the bottom everything shares one bar, so
-  /// [auto] and [aboveAddressBar] are the same layout.
+  /// With the address bar at the top, [auto] and [aboveAddressBar] place the
+  /// row in the top bar. With it at the bottom everything shares one bar, so
+  /// both place the row before the address bar.
   ({bool inTopBar, QuickTabSwitcherOrder order}) resolve(
     TabBarPosition addressBarPosition,
   ) => switch ((addressBarPosition, this)) {
     (TabBarPosition.top, auto) => (
-      inTopBar: false,
+      inTopBar: true,
       order: QuickTabSwitcherOrder.beforeAddressBar,
     ),
     (TabBarPosition.top, aboveAddressBar) => (

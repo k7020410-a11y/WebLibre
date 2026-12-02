@@ -3405,7 +3405,7 @@
   "settings_tabBarPositionBottomLabel": "أسفل",
   "settings_tabBarPositionLeftLabel": "اليسار",
   "settings_tabBarPositionRightLabel": "اليمين",
-  "settings_tabBarPositionAutoDescription": "شريط علوي في النوافذ المكتبية، وشريط جانبي في النوافذ المتوسطة، وشريط سفلي على الهواتف",
+  "settings_tabBarPositionAutoDescription": "شريط علامات تبويب أفقي في الأعلى على جميع أحجام الشاشات",
   "settings_tabBarPositionTopDescription": "شريط علامات تبويب ثابت لا يختفي تلقائيًا",
   "settings_tabBarPositionBottomDescription": "شريط علامات تبويب يدعم الإخفاء التلقائي",
   "settings_tabBarPositionLeftDescription": "شريط جانبي عمودي، اسحب لإخفائه",
