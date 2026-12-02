@@ -63,7 +63,7 @@ object CustomPointerIcons {
      *
      * DeX sets `Configuration.semDesktopModeEnabled`, a Samsung field read by
      * reflection because it is not part of the SDK; other devices report
-     * [Configuration.UI_MODE_TYPE_DESKTOP].
+     * [Configuration.UI_MODE_TYPE_DESK].
      */
     fun isDesktopMode(context: Context): Boolean {
         val configuration = context.resources.configuration
@@ -76,7 +76,7 @@ object CustomPointerIcons {
             // Blocked or unreadable: fall through to the standard check.
         }
         val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
-        return uiMode?.currentModeType == Configuration.UI_MODE_TYPE_DESKTOP
+        return uiMode?.currentModeType == Configuration.UI_MODE_TYPE_DESK
     }
 
     /**
